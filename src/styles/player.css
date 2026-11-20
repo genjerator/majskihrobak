@@ -1,0 +1,317 @@
+/*
+ * Character: a cartoon cockchafer (May bug) standing upright in a 24×32 box, facing right.
+ * Black head and neck plate, fan-shaped antennae, reddish-brown wing covers with a seam,
+ * the white zigzag along the belly, a pointed tail and thin dark legs.
+ */
+
+.player {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+
+  --bug-shell: #b35a2a; /* wing covers */
+  --bug-shell-dark: #7a3517;
+  --bug-shell-light: #d98249;
+  --bug-dark: #231812; /* head, neck plate, legs */
+  --bug-antenna: #c9813a;
+  --bug-zigzag: #f4efe4;
+}
+
+/* Other players (spec §5.3): see-through, wing covers in their seat colour. */
+.player--remote {
+  opacity: 0.5;
+  --remote-body: #4cc9f0;
+  --bug-shell: #4cc9f0;
+  --bug-shell-dark: #1b6f8a;
+  --bug-shell-light: #9be3f7;
+}
+
+.player--remote[data-color='1'] {
+  --remote-body: #c77dff;
+  --bug-shell: #c77dff;
+  --bug-shell-dark: #6a2c99;
+  --bug-shell-light: #e2bdff;
+}
+
+.player--remote[data-color='2'] {
+  --remote-body: #95d84b;
+  --bug-shell: #95d84b;
+  --bug-shell-dark: #47751b;
+  --bug-shell-light: #c8f09c;
+}
+
+.player--remote[data-color='3'] {
+  --remote-body: #ff9f43;
+  --bug-shell: #ff9f43;
+  --bug-shell-dark: #a35a12;
+  --bug-shell-light: #ffd09e;
+}
+
+/* Name above the antennae; not flipped with the sprite. */
+.player__tag {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 0.45);
+  color: var(--remote-body, #fff);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Facing is flipped on the inner element so the outer transform stays free for movement. */
+.player__sprite {
+  position: absolute;
+  inset: 0;
+}
+
+.player[data-direction='left'] .player__sprite {
+  transform: scaleX(-1);
+}
+
+.player__sprite > div {
+  position: absolute;
+}
+
+/* Antenna: a short stalk ending in the cockchafer's fan of leaves. */
+.player__antenna {
+  top: 0;
+  left: 15px;
+  width: 9px;
+  height: 7px;
+}
+
+.player__antenna::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 1px;
+  width: 4px;
+  height: 1.5px;
+  background: var(--bug-dark);
+  transform: rotate(-40deg);
+  transform-origin: left center;
+}
+
+.player__antenna::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px 3px 3px 1px;
+  background: repeating-linear-gradient(90deg, var(--bug-antenna) 0 1.4px, transparent 1.4px 2.3px);
+  transform: rotate(-15deg);
+}
+
+.player__head {
+  top: 4px;
+  left: 8px;
+  width: 12px;
+  height: 10px;
+  border-radius: 50% 55% 45% 45%;
+  background: radial-gradient(circle at 65% 30%, #4a3528 0 20%, var(--bug-dark) 60%);
+}
+
+/* Eye — shows which way the bug faces. */
+.player__head::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 65% 50%, #111 0 1.1px, var(--bug-zigzag) 1.3px);
+}
+
+/* Neck plate (pronotum). */
+.player__thorax {
+  top: 12px;
+  left: 6px;
+  width: 14px;
+  height: 5px;
+  border-radius: 3px 4px 1px 1px;
+  background: var(--bug-dark);
+}
+
+/* Wing covers (elytra), with the seam down the middle. */
+.player__body {
+  top: 15px;
+  left: 3px;
+  width: 19px;
+  height: 13px;
+  border-radius: 40% 45% 55% 50% / 35% 35% 65% 65%;
+  background:
+    linear-gradient(90deg, transparent 47%, var(--bug-shell-dark) 47% 53%, transparent 53%),
+    radial-gradient(
+      circle at 35% 25%,
+      var(--bug-shell-light) 0 8%,
+      var(--bug-shell) 35%,
+      var(--bug-shell-dark) 100%
+    );
+}
+
+/* The white zigzag along the belly. */
+.player__body::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 3px;
+  bottom: -2px;
+  height: 3px;
+  background:
+    linear-gradient(135deg, var(--bug-zigzag) 33%, transparent 33%) 0 0 / 3px 3px,
+    linear-gradient(225deg, var(--bug-zigzag) 33%, transparent 33%) 0 0 / 3px 3px,
+    var(--bug-dark);
+}
+
+/* Pointed tail (pygidium), sticking out at the back. */
+.player__body::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  bottom: 1px;
+  width: 5px;
+  height: 5px;
+  background: var(--bug-shell-dark);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+/* Front leg, reaching forward. */
+.player__arm {
+  top: 18px;
+  left: 18px;
+  width: 6px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--bug-dark);
+  transform: rotate(30deg);
+  transform-origin: left center;
+}
+
+.player__leg {
+  top: 27px;
+  width: 2.5px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--bug-dark);
+  transform-origin: top center;
+}
+
+.player__leg--back {
+  left: 8px;
+}
+
+.player__leg--front {
+  left: 15px;
+}
+
+/* Walking: legs swing in opposite phase, the front leg paddles. */
+.player[data-anim='walk'] .player__leg--back {
+  animation: player-stride 0.24s ease-in-out infinite alternate;
+}
+
+.player[data-anim='walk'] .player__leg--front {
+  animation: player-stride 0.24s ease-in-out infinite alternate-reverse;
+}
+
+.player[data-anim='walk'] .player__arm {
+  animation: player-paddle 0.24s ease-in-out infinite alternate;
+}
+
+@keyframes player-stride {
+  from {
+    transform: rotate(-30deg);
+  }
+  to {
+    transform: rotate(30deg);
+  }
+}
+
+@keyframes player-paddle {
+  from {
+    transform: rotate(10deg);
+  }
+  to {
+    transform: rotate(45deg);
+  }
+}
+
+/* Airborne poses: legs tucked, front leg up, antennae perked. */
+.player[data-anim='jump'] .player__leg--back {
+  transform: rotate(35deg);
+}
+
+.player[data-anim='jump'] .player__leg--front {
+  transform: rotate(-25deg);
+}
+
+.player[data-anim='jump'] .player__arm {
+  transform: rotate(-35deg);
+}
+
+.player[data-anim='fall'] .player__leg--back {
+  transform: rotate(-15deg);
+}
+
+.player[data-anim='fall'] .player__leg--front {
+  transform: rotate(15deg);
+}
+
+.player[data-anim='fall'] .player__arm {
+  transform: rotate(60deg);
+}
+
+/* Stunned: dizzy wobble, eye squeezed shut, antenna droops. */
+.player[data-anim='stun'] .player__sprite {
+  transform-origin: bottom center;
+  animation: player-dizzy 0.3s ease-in-out infinite alternate;
+}
+
+.player[data-anim='stun'] .player__head::after {
+  top: 4px;
+  height: 1px;
+  border-radius: 0;
+  background: var(--bug-zigzag);
+}
+
+.player[data-anim='stun'] .player__antenna {
+  transform: rotate(35deg);
+  transform-origin: left bottom;
+}
+
+@keyframes player-dizzy {
+  from {
+    rotate: -10deg;
+  }
+  to {
+    rotate: 10deg;
+  }
+}
+
+/* Safe time after a hazard hit: blink. */
+.player[data-safe='true'] {
+  animation: player-blink 0.15s steps(2) infinite;
+}
+
+@keyframes player-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player[data-anim='walk'] .player__leg,
+  .player[data-anim='walk'] .player__arm,
+  .player[data-anim='stun'] .player__sprite {
+    animation: none;
+  }
+}

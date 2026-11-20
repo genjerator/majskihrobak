@@ -1,0 +1,43 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc"],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+  },
+  "overrides": [
+    {
+      "files": ["src/game/engine/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "react",
+                  "react-*",
+                  "react/*",
+                  "meteor/*",
+                  "*.tsx",
+                  "../components/*",
+                  "../input/*",
+                  "../multiplayer/*"
+                ],
+                "message": "The engine must stay independent of React, Meteor and the browser (spec §7.1)."
+              }
+            ]
+          }
+        ],
+        "no-restricted-globals": [
+          "error",
+          "window",
+          "document",
+          "requestAnimationFrame",
+          "localStorage",
+          "navigator"
+        ]
+      }
+    }
+  ]
+}

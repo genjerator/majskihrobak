@@ -1,0 +1,478 @@
+/* Lobby, room and shared UI pieces. Colours come from :root in game.css. */
+
+:root {
+  --surface: #151a24;
+  --surface-border: #262e3f;
+  --accent: #5fd4a8;
+  --accent-text: #0d0f14;
+  --danger: #ff8a7a;
+  --online: #5fd4a8;
+  --offline: #4a5266;
+  --radius: 10px;
+}
+
+.app {
+  overflow: auto;
+}
+
+.app--center {
+  display: grid;
+  place-items: center;
+}
+
+/* Game screens: a slim top bar above the scaled game world. */
+.app--game {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  height: 100%;
+  overflow: hidden;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.topbar__title {
+  font-weight: 600;
+}
+
+.topbar__note {
+  flex: 1;
+  font-size: 12px;
+}
+
+/* Lobby / room layout */
+
+.lobby {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 0;
+}
+
+.lobby__title {
+  margin: 0;
+  font-size: 32px;
+  letter-spacing: 0.04em;
+}
+
+.lobby__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.join-form {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+}
+
+.card {
+  padding: 16px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.card__title {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--text-dim);
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+}
+
+/* Form controls */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field__label {
+  color: var(--text-dim);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.input {
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.input:focus-visible,
+.button:focus-visible,
+.link-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.input--code {
+  flex: 1;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.button {
+  padding: 9px 16px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: #1f2636;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  border-color: #3a4560;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.button--primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.button--primary:hover:not(:disabled) {
+  border-color: transparent;
+  filter: brightness(1.08);
+}
+
+.button--small {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+.button--wide {
+  width: 100%;
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: var(--text);
+}
+
+/* Rooms */
+
+.room-code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: 0.12em;
+}
+
+.room-code--large {
+  font-size: 32px;
+  font-weight: 700;
+}
+
+.room-invite {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.room-list,
+.player-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-list__item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.player-list__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-list__note {
+  font-size: 12px;
+}
+
+.status-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--offline);
+}
+
+.status-dot--online {
+  background: var(--online);
+  box-shadow: 0 0 6px var(--online);
+}
+
+.badge {
+  padding: 1px 6px;
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.badge--host {
+  border-color: transparent;
+  background: #ffd36e;
+  color: var(--accent-text);
+}
+
+/* ---- Intro ---- */
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 520px;
+  padding: 24px 0;
+  text-align: center;
+}
+
+.bug-illustration {
+  flex: none;
+  max-width: 70vw;
+  height: auto;
+}
+
+.intro__title {
+  margin: 0;
+  font-size: 40px;
+  letter-spacing: 0.03em;
+}
+
+.intro__mission {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.intro__mission strong {
+  color: var(--accent);
+}
+
+.intro__controls {
+  display: flex;
+  gap: 16px;
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+
+.intro__start {
+  min-width: 180px;
+  font-size: 16px;
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+/* ---- Lobby layout ---- */
+
+.lobby--wide {
+  max-width: 960px;
+}
+
+.lobby__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lobby__intro-link {
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.lobby__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.lobby__play {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lobby__play .card__title {
+  margin-bottom: 0;
+}
+
+.room-status--waiting {
+  color: var(--accent);
+}
+
+.room-status--playing {
+  color: #ffd36e;
+}
+
+/* High scores */
+
+.score-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.score-list__item {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto 56px;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-list__item--you .score-list__name {
+  color: var(--accent);
+}
+
+.score-list__rank {
+  color: var(--text-dim);
+  text-align: right;
+}
+
+.score-list__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.score-list__meta {
+  font-size: 12px;
+}
+
+.score-list__score {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  text-align: right;
+}
+
+/* Saved games */
+
+.save-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.save-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.save-list__info {
+  display: flex;
+  flex-direction: column;
+}
+
+.save-list__info {
+  min-width: 0;
+}
+
+.save-list__meta {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.save-list__actions {
+  display: flex;
+  gap: 4px;
+}
+
+/* Save panel in the pause screen */
+
+.save-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.save-panel__note {
+  max-width: 360px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.save-panel__link {
+  display: flex;
+  gap: 6px;
+  width: 380px;
+  max-width: 80vw;
+}
+
+.save-panel__link .input {
+  flex: 1;
+  font-size: 12px;
+}

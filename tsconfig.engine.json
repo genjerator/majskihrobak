@@ -1,0 +1,24 @@
+{
+  // Type-checks the game engine WITHOUT DOM types, so any use of window/document/etc. fails.
+  // The engine must run unchanged in the browser and on the (future) Meteor/Node server.
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["ES2023"],
+    "types": [],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src/game/engine"],
+  "exclude": ["src/game/engine/**/*.test.ts"]
+}

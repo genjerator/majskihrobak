@@ -1,0 +1,31 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    ports:
+      - '127.0.0.1:${WEB_PORT:-3300}:3000' # Meteor app
+      - '127.0.0.1:${HMR_PORT:-3302}:${HMR_PORT:-3302}' # Rspack dev server (hot reload)
+    environment:
+      MONGO_URL: mongodb://mongo:27017/jumpingjack
+      ROOT_URL: http://localhost:${WEB_PORT:-3300}
+      RSPACK_DEVSERVER_PORT: ${HMR_PORT:-3302}
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - meteor_local:/app/.meteor/local
+    command: meteor run --port 3000
+    depends_on:
+      - mongo
+
+  mongo:
+    image: mongo:7
+    ports:
+      - '127.0.0.1:${MONGO_PORT:-27027}:27017'
+    volumes:
+      - mongo_data:/data/db
+
+volumes:
+  node_modules:
+  meteor_local:
+  mongo_data:

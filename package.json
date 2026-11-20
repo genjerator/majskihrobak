@@ -1,0 +1,47 @@
+{
+  "name": "jumpingjack",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "start": "meteor run --port 3000",
+    "lint": "oxlint src client server",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -b && tsc -p tsconfig.engine.json",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check:multiplayer": "node scripts/multiplayer-check.mjs"
+  },
+  "dependencies": {
+    "@babel/runtime": "^7.23.5",
+    "@swc/helpers": "^0.5.23",
+    "meteor-node-stubs": "^1.2.30",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@meteorjs/rspack": "^3.0.0",
+    "@rsdoctor/rspack-plugin": "^1.6.4",
+    "@rspack/cli": "^2.2.7",
+    "@rspack/core": "^2.2.7",
+    "@rspack/dev-server": "^2.2.1",
+    "@rspack/plugin-react-refresh": "^2.0.2",
+    "@swc/core": "^1.16.2",
+    "@types/meteor": "^2.9.11",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "oxlint": "^1.90.0",
+    "prettier": "^3.10.1",
+    "react-refresh": "^0.19.0",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.1"
+  },
+  "meteor": {
+    "mainModule": {
+      "client": "client/main.tsx",
+      "server": "server/main.ts"
+    },
+    "modern": true
+  }
+}
