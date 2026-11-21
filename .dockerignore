@@ -4,3 +4,8 @@ _build
 .git
 .env
 *.log
+
+# Keep secrets and local files out of the production image
+.env.*
+!.env.production.example
+scripts

@@ -143,10 +143,6 @@ export const liveGames = {
     return game;
   },
 
-  count(): number {
-    return games.size;
-  },
-
   /** The world as player `userId` sees it: their level, starting after their own pause. */
   worldFor(game: LiveGame, userId: string): LiveWorld | undefined {
     const player = game.players.get(userId);

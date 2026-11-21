@@ -1,0 +1,29 @@
+# Production stack for the VPS. Lives in /opt/majskihrobak next to .env (ROOT_URL, APP_PORT,
+# APP_IMAGE). Deployed by .github/workflows/ci-cd.yml.
+#
+# The app listens on 127.0.0.1:APP_PORT only. A Cloudflare Tunnel (cloudflared on the server)
+# forwards majskihrobak.janikoke.com to it and provides HTTPS.
+services:
+  app:
+    image: ${APP_IMAGE:-ghcr.io/genjerator/majskihrobak:latest}
+    restart: unless-stopped
+    environment:
+      ROOT_URL: ${ROOT_URL:?set ROOT_URL in .env}
+      MONGO_URL: mongodb://mongo:27017/majskihrobak
+      PORT: 3000
+      # One proxy in front (Cloudflare): trust its X-Forwarded-For for client IPs.
+      HTTP_FORWARDED_COUNT: 1
+    ports:
+      - '127.0.0.1:${APP_PORT:-3300}:3000'
+    depends_on:
+      - mongo
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    # Not published: only the app can reach it.
+
+volumes:
+  mongo_data:

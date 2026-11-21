@@ -1,0 +1,144 @@
+# CI on every push and pull request; on pushes to master/main also build the
+# production image, push it to GitHub Container Registry and deploy it to the VPS.
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   VPS_HOST      server address (IP or hostname)
+#   VPS_USER      SSH user on the server, e.g. majskihrobak (must be allowed to run docker)
+#   VPS_SSH_KEY   private key for that user (the public key goes in ~/.ssh/authorized_keys)
+#   VPS_PORT      optional, SSH port (default 22)
+#   VPS_APP_DIR   optional, app directory on the server (default /opt/majskihrobak)
+
+name: CI/CD
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Type check, lint, format, tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+
+  build:
+    name: Build and push image
+    needs: check
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.names.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: names
+        name: Image name (registry names must be lower case)
+        run: |
+          repo="${GITHUB_REPOSITORY,,}"
+          echo "repo=ghcr.io/${repo}" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${repo}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.names.outputs.image }}
+            ${{ steps.names.outputs.repo }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to VPS
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    env:
+      APP_DIR: ${{ secrets.VPS_APP_DIR || '/opt/majskihrobak' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copy compose file
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          source: docker-compose.prod.yml
+          target: ${{ env.APP_DIR }}
+
+      - name: Pull the new image and restart
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          IMAGE: ${{ needs.build.outputs.image }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_DIR: ${{ env.APP_DIR }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          envs: IMAGE,GHCR_USER,GHCR_TOKEN,APP_DIR
+          script_stop: true
+          script: |
+            set -eu
+            cd "$APP_DIR"
+            test -f .env || { echo "Missing $APP_DIR/.env (see .env.production.example)"; exit 1; }
+
+            # Remember which image is deployed, so manual `docker compose` commands use it too.
+            sed -i '/^APP_IMAGE=/d' .env
+            echo "APP_IMAGE=$IMAGE" >> .env
+
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            docker compose -f docker-compose.prod.yml pull app
+            docker logout ghcr.io
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+
+            # Wait until the app answers.
+            for i in $(seq 1 30); do
+              if docker compose -f docker-compose.prod.yml exec -T app \
+                   node -e "fetch('http://localhost:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"; then
+                echo "Deployed $IMAGE"
+                docker image prune -f
+                exit 0
+              fi
+              sleep 2
+            done
+            echo "App did not come up:"
+            docker compose -f docker-compose.prod.yml logs --tail 50 app
+            exit 1

@@ -105,10 +105,6 @@ export class GameEngine {
     return this.rules;
   }
 
-  isShared(): boolean {
-    return this.shared;
-  }
-
   getPlayer(id: string): Player | undefined {
     return this.state.players.find((player) => player.id === id);
   }

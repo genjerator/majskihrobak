@@ -28,21 +28,19 @@ export interface RoomSession {
 }
 
 interface GameProps {
-  /** Seed for the level generator (single player). */
-  seed?: number;
   /** Multiplayer: the shared world comes from the server, other players are shown. */
   room?: RoomSession;
   /** Solo: continue the saved game with this link code. */
   saveId?: string;
 }
 
-function createEngine(seed: number | undefined, room: RoomSession | undefined): GameEngine {
+function createEngine(room: RoomSession | undefined): GameEngine {
   if (room) {
     const engine = new GameEngine({ shared: true, roomId: room.roomId });
     engine.addPlayer(room.userId, room.name);
     return engine;
   }
-  const engine = new GameEngine({ seed: seed ?? Date.now() % 2 ** 31 });
+  const engine = new GameEngine({ seed: Date.now() % 2 ** 31 });
   engine.addPlayer(SOLO_PLAYER_ID, GAME_TITLE);
   return engine;
 }
@@ -66,8 +64,8 @@ function track(map: Map<string, HTMLElement>, id: string) {
  * only re-renders when the summary changes — score, lives, phase, holes / hazards / other
  * players being added — a few times per level, not 60 times a second.
  */
-export default function Game({ seed, room, saveId }: GameProps) {
-  const [engine] = useState(() => createEngine(seed, room));
+export default function Game({ room, saveId }: GameProps) {
+  const [engine] = useState(() => createEngine(room));
   const playerId = room?.userId ?? SOLO_PLAYER_ID;
   const [summary, setSummary] = useState(() => summarize(engine.getState(), playerId));
   const [paused, setPaused] = useState(false);
