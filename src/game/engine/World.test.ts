@@ -7,13 +7,16 @@ import {
   buildLines,
   createHazard,
   createHole,
+  hazardCount,
+  hazardLines,
   holeLines,
+  levelWithHazards,
   moverAt,
   placeHoles,
 } from './World.ts';
 import type { Hole } from './types.ts';
 
-const range = holeLines(RULES); // lines 1..7
+const range = holeLines(RULES); // lines 1..8
 const at = (line: number, x: number, tick = 0) => ({ line, x, tick });
 
 describe('moverAt', () => {
@@ -41,8 +44,8 @@ describe('moverAt', () => {
   });
 
   it('cycles from the lowest hole line to the top and back', () => {
-    expect(moverAt(at(1, 639), 120, 48, 6, 640, range, 'next-line').line).toBe(7);
-    expect(moverAt(at(7, -47), -120, 48, 6, 640, range, 'next-line').line).toBe(1);
+    expect(moverAt(at(1, 639), 120, 48, 6, 640, range, 'next-line').line).toBe(8);
+    expect(moverAt(at(8, -47), -120, 48, 6, 640, range, 'next-line').line).toBe(1);
   });
 
   it('wraps several lines over a long time', () => {
@@ -85,19 +88,19 @@ describe('createHole / createHazard / buildLevelContents', () => {
     for (let i = 0; i < 20; i++) {
       const hole = createHole(random, `h${i}`, RULES, 640, true, 500);
       expect(hole.origin.line).toBeGreaterThanOrEqual(1);
-      expect(hole.origin.line).toBeLessThanOrEqual(7);
+      expect(hole.origin.line).toBeLessThanOrEqual(8);
       expect(hole.origin.tick).toBe(500);
       expect(hole.speed > 0 ? hole.x === -hole.width : hole.x === 640).toBe(true);
     }
   });
 
-  it('hazards never start on the top line or on the players at the floor', () => {
+  it('hazards never start on the floor or just under the top line', () => {
     const random = new Random(11);
     for (let i = 0; i < 50; i++) {
-      const hazard = createHazard(random, `z${i}`, RULES, 640, { x: 320, radius: 100 }, 0);
+      const hazard = createHazard(random, `z${i}`, RULES, 640, 0, 1);
+      expect(hazard.line).toBeGreaterThanOrEqual(1);
       expect(hazard.line).toBeLessThanOrEqual(6);
-      if (hazard.line === 0)
-        expect(Math.abs(hazard.x + hazard.width / 2 - 320)).toBeGreaterThanOrEqual(100);
+      expect(hazard.speed).toBeLessThan(0); // always right to left
     }
   });
 
@@ -110,6 +113,55 @@ describe('createHole / createHazard / buildLevelContents', () => {
     expect(buildLevelContents(1, RULES, new Random(1), 640, 0, 1).hazards).toHaveLength(
       RULES.hazardsOnFirstLevel,
     );
+  });
+
+  it('hazards travel from line 1 up to two lines below the top, never on the floor', () => {
+    const lines = hazardLines(RULES);
+    expect(lines).toEqual({ min: 1, max: RULES.lineCount - 3 });
+    // Wrapping up from the highest hazard line goes back to line 1, skipping the floor.
+    expect(moverAt(at(6, -21), -120, 22, 6, 640, lines, 'next-line').line).toBe(1);
+  });
+});
+
+describe('hazard looks', () => {
+  it('hazards on a level each take the next look, so 3 hazards are all different', () => {
+    const firstKinds = new Set<number>();
+    for (let seed = 1; seed <= 30; seed++) {
+      const { hazards } = buildLevelContents(4, RULES, new Random(seed), 640, 0, 1);
+      expect(hazards).toHaveLength(3);
+      expect(new Set(hazards.map((h) => h.kind)).size).toBe(RULES.hazardKinds);
+      const first = hazards[0]!.kind;
+      hazards.forEach((h, i) => expect(h.kind).toBe((first + i) % RULES.hazardKinds));
+      firstKinds.add(first);
+    }
+    expect(firstKinds.size).toBe(RULES.hazardKinds); // the starting look is random
+  });
+});
+
+describe('starting holes', () => {
+  it('slide in opposite directions, the first one either way', () => {
+    const firstDirections = new Set<number>();
+    for (let seed = 1; seed <= 20; seed++) {
+      const { holes } = buildLevelContents(1, RULES, new Random(seed), 640, 0, 1);
+      expect(holes).toHaveLength(2);
+      expect(Math.sign(holes[0]!.speed)).toBe(-Math.sign(holes[1]!.speed));
+      firstDirections.add(Math.sign(holes[0]!.speed));
+    }
+    expect(firstDirections).toEqual(new Set([1, -1]));
+  });
+});
+
+describe('levelWithHazards', () => {
+  it('finds the level that starts with n hazards', () => {
+    for (const n of [0, 1, 3, 12]) {
+      expect(hazardCount(levelWithHazards(n, RULES), RULES)).toBe(n);
+    }
+    expect(levelWithHazards(3, RULES)).toBe(4);
+  });
+
+  it('clamps out-of-range counts', () => {
+    expect(levelWithHazards(-2, RULES)).toBe(1);
+    expect(levelWithHazards(99, RULES)).toBe(levelWithHazards(RULES.maxHazards, RULES));
   });
 });
 

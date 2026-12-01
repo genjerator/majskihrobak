@@ -1,6 +1,7 @@
 import { Meteor } from 'meteor/meteor';
 import { Mongo } from 'meteor/mongo';
 import { RULES } from '../../game/engine/rules.ts';
+import { hazardCount, jumpPoints } from '../../game/engine/World.ts';
 
 /** One finished game's result for one player. Stored in MongoDB. */
 export interface HighScore {
@@ -29,7 +30,8 @@ export const HIGH_SCORE_LIMIT = 10;
 export const MAX_PLAUSIBLE_SCORE = (() => {
   let total = 0;
   for (let level = 1; level <= RULES.levels; level++) {
-    total += (RULES.lineCount - 1) * RULES.pointsPerJump * level + RULES.levelBonus * level;
+    const climb = jumpPoints(hazardCount(level, RULES), RULES);
+    total += (RULES.lineCount - 1) * climb + RULES.levelBonus * level;
   }
   return total;
 })();

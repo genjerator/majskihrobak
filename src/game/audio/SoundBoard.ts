@@ -19,18 +19,17 @@ const SOUND_FILES: Readonly<Record<SoundName, string>> = Object.freeze({
   bad_jump: '/sounds/bad_jump.wav', // jumping into a solid line (head bump)
   hit_squawk: '/sounds/hit_squawk.wav', // touching a hazard
   stunned: '/sounds/stunned.wav', // dazed warble (available; not wired by default)
-  running: '/sounds/running.wav', // footsteps (available; not wired by default)
+  running: '/sounds/running.wav', // footsteps, looped while the player walks
 });
 
 /**
  * How many back-to-back repeats each effect plays. The single ~0.35 s clips are too short
- * for the actions they accompany, so they loop to fill them: a fall, head bump and hazard
- * hit each sustain for 7 repeats (~2.5 s). Omitted sounds play once.
+ * for the actions they accompany, so they loop to fill them: a fall and a head bump each
+ * sustain for 7 repeats (~2.5 s). Omitted sounds play once — a hazard hit is a single squawk.
  */
 const SOUND_REPEATS: Readonly<Partial<Record<SoundName, number>>> = Object.freeze({
   fall: 7,
   bad_jump: 7,
-  hit_squawk: 7,
 });
 
 /** Which clip, if any, a game event should play for the player it happened to. */
@@ -62,6 +61,7 @@ export class SoundBoard {
   // Decoded once and reused; AudioBuffers are not bound to a single context, so they
   // keep working even after the context is re-created.
   private readonly buffers = new Map<SoundName, AudioBuffer>();
+  private readonly loops = new Map<SoundName, AudioBufferSourceNode>();
   private muted = false;
   private readonly volume: number;
 
@@ -114,7 +114,7 @@ export class SoundBoard {
     if (ctx.state === 'suspended') void ctx.resume();
     const buffer = this.buffers.get(name);
     if (!buffer) return;
-    // Schedule the clip end-to-end so repeated effects (fall, head bump, hazard) sustain
+    // Schedule the clip end-to-end so repeated effects (fall, head bump) sustain
     // seamlessly instead of restarting on a timer that could drift or overlap.
     const repeats = Math.max(1, SOUND_REPEATS[name] ?? 1);
     const start = ctx.currentTime;
@@ -126,8 +126,41 @@ export class SoundBoard {
     }
   }
 
+  /**
+   * Starts or stops a clip that loops for as long as something lasts (footsteps while
+   * walking). Safe to call every frame: it only acts when the state changes.
+   */
+  setLooping(name: SoundName, on: boolean): void {
+    const current = this.loops.get(name);
+    if (!on || this.muted) {
+      if (current) {
+        current.stop();
+        this.loops.delete(name);
+      }
+      return;
+    }
+    if (current) return;
+    const ctx = this.context();
+    const buffer = this.buffers.get(name);
+    if (!ctx || !this.master || !buffer) return;
+    if (ctx.state === 'suspended') void ctx.resume();
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(this.master);
+    source.start();
+    this.loops.set(name, source);
+  }
+
+  /** Stops every looping clip. */
+  stopLoops(): void {
+    for (const source of this.loops.values()) source.stop();
+    this.loops.clear();
+  }
+
   setMuted(muted: boolean): void {
     this.muted = muted;
+    if (muted) this.stopLoops();
   }
 
   isMuted(): boolean {
@@ -135,6 +168,7 @@ export class SoundBoard {
   }
 
   dispose(): void {
+    this.loops.clear(); // closing the context silences them
     void this.ctx?.close();
     this.ctx = null;
     this.master = null;

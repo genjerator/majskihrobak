@@ -16,6 +16,14 @@ describe('parseRoute', () => {
     expect(parseRoute('/solo/bad!id')).toEqual({ name: 'solo' });
   });
 
+  it('reads the starting hazard count from /soloN', () => {
+    expect(parseRoute('/solo3')).toEqual({ name: 'solo', hazards: 3 });
+    expect(parseRoute('/solo0/')).toEqual({ name: 'solo', hazards: 0 });
+    expect(parseRoute('/solo12')).toEqual({ name: 'solo', hazards: 12 });
+    expect(parseRoute('/solo123')).toEqual({ name: 'lobby' });
+    expect(parseRoute('/solox')).toEqual({ name: 'lobby' });
+  });
+
   it('normalises room codes from links', () => {
     expect(parseRoute('/room/k7qx2m/')).toEqual({ name: 'room', roomId: 'K7QX2M' });
   });

@@ -20,6 +20,7 @@ import {
   countHoles,
   createHole,
   hazardBox,
+  jumpPoints,
   placeHazards,
   placeHoles,
 } from './World.ts';
@@ -38,6 +39,8 @@ export interface GameEngineOptions {
    * holes or changes level by itself.
    */
   shared?: boolean;
+  /** Single player: the level a game starts on (and restarts on after game over). */
+  startLevel?: number;
 }
 
 export type StateListener = (state: GameState) => void;
@@ -68,12 +71,14 @@ export class GameEngine {
   private readonly rules: RulesConfig;
   private readonly worldWidth: number;
   private readonly shared: boolean;
+  private readonly startLevel: number;
   private readonly listeners = new Set<StateListener>();
 
   constructor(options: GameEngineOptions = {}) {
     this.physics = { ...PHYSICS, ...options.physics };
     this.rules = { ...RULES, ...options.rules };
     this.shared = options.shared ?? false;
+    this.startLevel = Math.max(1, Math.min(options.startLevel ?? 1, this.rules.levels));
     const world = options.world ?? WORLD;
     this.worldWidth = world.width;
 
@@ -94,7 +99,7 @@ export class GameEngine {
       rng: options.seed ?? 1,
       nextId: 1,
     };
-    this.state = this.shared ? initial : this.buildLevel(initial, 1);
+    this.state = this.shared ? initial : this.buildLevel(initial, this.startLevel);
   }
 
   getState(): GameState {
@@ -275,6 +280,8 @@ export class GameEngine {
 
     const players = state.players.map((before) => {
       if (before.lives <= 0) return before; // out of the game
+      // Made it out into the sky: frozen half-way through the top line until the next level.
+      if (before.line >= topLine) return before;
 
       const input = before.stunTime > 0 ? NO_INPUT : (inputs[before.id] ?? NO_INPUT);
       const result = stepPlayerDetailed(before, input, platforms, world, physics, dt);
@@ -294,14 +301,9 @@ export class GameEngine {
         const line = platforms.findIndex((platform) => platform.id === landedId);
         if (line > player.line) {
           // Climbed: score, and every successful jump adds a hole.
-          player.score += rules.pointsPerJump * level * (line - player.line);
+          player.score += jumpPoints(hazards.length, rules) * (line - player.line);
           newHoles++;
           events.push({ type: 'climbed', playerId: player.id, line });
-          if (line === topLine) {
-            player.score += rules.levelBonus * level;
-            levelDone = true;
-            events.push({ type: 'reachedTop', playerId: player.id });
-          }
         } else if (line < player.line) {
           // Fell through a hole: stunned, and landing on the floor costs a life.
           player.stunTime = Math.max(player.stunTime, rules.stunFall);
@@ -314,17 +316,52 @@ export class GameEngine {
         player.line = line;
       }
 
+      // Jumping up through a hole in the top line: once half of Jack is out in the sky,
+      // stop him there. That's the end of the level; he never stands on the top line.
+      const topY = platforms[topLine]?.y ?? 0;
+      if (
+        player.line === topLine - 1 &&
+        !result.hitCeiling &&
+        player.velocityY < 0 &&
+        player.y + player.height / 2 <= topY
+      ) {
+        player = {
+          ...player,
+          y: topY - player.height / 2,
+          velocityX: 0,
+          velocityY: 0,
+          line: topLine,
+          score: player.score + jumpPoints(hazards.length, rules) + rules.levelBonus * level,
+        };
+        newHoles++;
+        levelDone = true;
+        events.push({ type: 'climbed', playerId: player.id, line: topLine });
+        events.push({ type: 'reachedTop', playerId: player.id });
+        return player;
+      }
+
       // Safety net: anything that leaves the bottom of the world goes back to the floor.
       if (player.y > state.height) player = this.spawn(player);
 
-      const vulnerable = player.stunTime <= 0 && player.safeTime <= 0;
-      if (
-        vulnerable &&
-        hazards.some((hazard) => boxesOverlap(player, hazardBox(hazard, platforms)))
-      ) {
-        player.stunTime = rules.stunHazard;
-        player.safeTime = rules.stunHazard + rules.safeAfterHazard;
-        events.push({ type: 'hazardHit', playerId: player.id });
+      // Hazards: a vulnerable player touching one is stunned. A hazard that starts running
+      // over a player who is already stunned or blinking (safe) also hits: it squawks and
+      // adds another stun on top of the time left, so Jack stays out for longer.
+      const touching = hazards.filter((hazard) =>
+        boxesOverlap(player, hazardBox(hazard, platforms)),
+      );
+      if (touching.length > 0) {
+        const vulnerable = player.stunTime <= 0 && player.safeTime <= 0;
+        const touchedBefore = new Set(
+          state.hazards
+            .filter((hazard) => boxesOverlap(before, hazardBox(hazard, state.platforms)))
+            .map((hazard) => hazard.id),
+        );
+        const runOver = touching.some((hazard) => !touchedBefore.has(hazard.id));
+        if (vulnerable || runOver) {
+          player.stunTime = Math.max(0, player.stunTime) + rules.stunHazard;
+          player.safeTime = player.stunTime + rules.safeAfterHazard;
+          events.push({ type: 'hazardHit', playerId: player.id });
+        }
       }
 
       return player;
@@ -395,7 +432,7 @@ export class GameEngine {
   }
 
   private newGame(state: GameState): GameState {
-    const built = this.buildLevel(state, 1);
+    const built = this.buildLevel(state, this.startLevel);
     const players = built.players.map((player) =>
       this.spawn({ ...player, score: 0, lives: this.rules.startLives }),
     );

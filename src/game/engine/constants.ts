@@ -1,7 +1,7 @@
 /** Logical world size in pixels, independent of the browser window (spec §3.1). */
 export const WORLD = {
   width: 640,
-  height: 480,
+  height: 488,
 } as const;
 
 export interface PhysicsConfig {

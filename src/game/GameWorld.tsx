@@ -6,7 +6,7 @@ interface GameWorldProps {
 }
 
 /**
- * Fixed 640×480 logical world, scaled proportionally to fit the window (spec §3.1).
+ * Fixed 640×488 logical world (spec §3.1 had 640×480), scaled proportionally to fit the window (spec §3.1).
  * Children are positioned in world coordinates.
  */
 export default function GameWorld({ children }: GameWorldProps) {

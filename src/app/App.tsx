@@ -40,7 +40,11 @@ export default function App() {
           <span className="topbar__title">{route.saveId ? 'Saved game' : 'Solo game'}</span>
           <span className="muted topbar__note">Esc: pause · save</span>
         </header>
-        <Game key={route.saveId ?? 'new'} saveId={route.saveId} />
+        <Game
+          key={route.saveId ?? `new-${route.hazards ?? 0}`}
+          saveId={route.saveId}
+          startHazards={route.hazards}
+        />
       </main>
     );
   }

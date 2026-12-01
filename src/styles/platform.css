@@ -20,7 +20,7 @@
   pointer-events: none;
 }
 
-/* ---- Hazards: walking pixel-art monster (public/images/hazard-monster-walk.png) ---- */
+/* ---- Hazards: walking pixel-art sprites (public/images/hazard-*-walk.png) ---- */
 
 .hazard {
   position: absolute;
@@ -45,6 +45,8 @@
   background-size: 200% 100%;
   background-position: 0 0;
   image-rendering: pixelated;
+  /* Every hazard on a level has its own colour (hazardColor.ts). */
+  filter: hue-rotate(var(--hazard-hue, 0deg)) brightness(var(--hazard-brightness, 1));
   animation:
     hazard-walk 0.36s steps(2, jump-none) infinite,
     hazard-stomp 0.36s steps(2, jump-none) infinite;

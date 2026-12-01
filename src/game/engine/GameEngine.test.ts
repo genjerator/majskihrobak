@@ -79,11 +79,11 @@ function run(
 const me = (engine: GameEngine): Player => engine.getPlayer('me')!;
 
 describe('GameEngine setup', () => {
-  it('starts on the ready screen with 8 lines, 2 holes and one hazard', () => {
+  it('starts on the ready screen with 9 lines (floor + 8), 2 holes and no hazards', () => {
     const engine = new GameEngine({ seed: 1 });
     const state = engine.getState();
     expect(state).toMatchObject({ phase: 'ready', status: 'waiting', currentLevel: 1, tick: 0 });
-    expect(state.platforms).toHaveLength(8);
+    expect(state.platforms).toHaveLength(9);
     expect(countHoles(state.platforms)).toBe(2);
     expect(state.platforms[0]!.holes).toHaveLength(0); // the floor never has holes
     expect(state.hazards).toHaveLength(RULES.hazardsOnFirstLevel);
@@ -142,6 +142,26 @@ describe('holes', () => {
   });
 });
 
+const hazardAt = (line: number, x: number, id = `hz-${line}-${x}`): Hazard => ({
+  id,
+  line,
+  x,
+  width: RULES.hazardWidth,
+  height: RULES.hazardHeight,
+  speed: 0,
+  kind: 0,
+  origin: { line, x, tick: 0 },
+});
+
+describe('start level', () => {
+  it('a game can start on a later level, with its hazards, and restarts there', () => {
+    const engine = new GameEngine({ seed: 1, startLevel: 4 });
+    engine.addPlayer('me', 'Me');
+    expect(engine.getState().currentLevel).toBe(4);
+    expect(engine.getState().hazards).toHaveLength(RULES.hazardsOnFirstLevel + 3);
+  });
+});
+
 describe('climbing', () => {
   it('jumping through a hole lands on the line above, scores, and adds a hole', () => {
     const engine = emptyEngine();
@@ -150,6 +170,17 @@ describe('climbing', () => {
     run(engine, 60, (i) => (i === 0 ? JUMP : NO_INPUT));
     expect(me(engine)).toMatchObject({ line: 1, isGrounded: true, score: RULES.pointsPerJump });
     expect(countHoles(engine.getState().platforms)).toBe(2);
+  });
+
+  it('a climb scores 5 × (hazards + 1)', () => {
+    const engine = emptyEngine();
+    setup(engine, {
+      player: onLine(0, 300),
+      holes: [{ line: 1, hole: hole(290, 150) }],
+      hazards: [hazardAt(4, 20), hazardAt(5, 20)],
+    });
+    run(engine, 60, (i) => (i === 0 ? JUMP : NO_INPUT));
+    expect(me(engine)).toMatchObject({ line: 1, score: RULES.pointsPerJump * 3 });
   });
 
   it('new holes slide in from off-screen', () => {
@@ -218,23 +249,47 @@ describe('lives', () => {
 });
 
 describe('hazards', () => {
-  const hazardAt = (line: number, x: number): Hazard => ({
-    id: 'hz',
-    line,
-    x,
-    width: RULES.hazardWidth,
-    height: RULES.hazardHeight,
-    speed: 0,
-    kind: 0,
-    origin: { line, x, tick: 0 },
-  });
-
   it('touching a hazard stuns, followed by a short safe time', () => {
     const engine = emptyEngine();
-    setup(engine, { player: onLine(0, 300), hazards: [hazardAt(0, 305)] });
+    setup(engine, { player: onLine(1, 300), hazards: [hazardAt(1, 305)] });
     engine.step({ me: NO_INPUT });
     expect(me(engine).stunTime).toBeCloseTo(RULES.stunHazard);
     expect(me(engine).safeTime).toBeCloseTo(RULES.stunHazard + RULES.safeAfterHazard);
+  });
+
+  it('a hazard running over a stunned player squawks once and adds stun time', () => {
+    const engine = emptyEngine();
+    setup(engine, {
+      player: { ...onLine(1, 300), stunTime: 1, safeTime: 1.6 },
+      hazards: [{ ...hazardAt(1, 340), speed: -70 }],
+    });
+    let hits = 0;
+    let stunAtHit = 0;
+    for (let i = 0; i < 90; i++) {
+      for (const event of engine.step({ me: NO_INPUT })) {
+        if (event.type !== 'hazardHit') continue;
+        hits++;
+        stunAtHit = me(engine).stunTime;
+      }
+    }
+    // One hit for the whole pass (the overlap lasts many steps), on top of the stun left.
+    expect(hits).toBe(1);
+    expect(stunAtHit).toBeGreaterThan(RULES.stunHazard);
+    expect(stunAtHit).toBeLessThan(1 + RULES.stunHazard);
+  });
+
+  it('a hazard running over a blinking (safe) player hits too', () => {
+    const engine = emptyEngine();
+    setup(engine, {
+      player: { ...onLine(1, 300), stunTime: 0, safeTime: 0.5 },
+      hazards: [{ ...hazardAt(1, 330), speed: -70 }],
+    });
+    let hits = 0;
+    for (let i = 0; i < 20; i++) {
+      hits += engine.step({ me: NO_INPUT }).filter((e) => e.type === 'hazardHit').length;
+    }
+    expect(hits).toBe(1);
+    expect(me(engine).stunTime).toBeGreaterThan(0);
   });
 
   it('hazards slide and wrap like holes', () => {
@@ -261,6 +316,13 @@ describe('levels', () => {
     reachTop(engine);
     expect(engine.getState().phase).toBe('levelComplete');
     expect(me(engine).score).toBe(RULES.pointsPerJump + RULES.levelBonus);
+  });
+
+  it('stops the player half-way out into the sky above the top line', () => {
+    const engine = emptyEngine();
+    reachTop(engine);
+    const topY = engine.getState().platforms[TOP]!.y;
+    expect(me(engine)).toMatchObject({ line: TOP, y: topY - me(engine).height / 2, velocityY: 0 });
   });
 
   it('the next level starts after the pause, back on the floor with one more hazard', () => {

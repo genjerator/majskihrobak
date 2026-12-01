@@ -6,13 +6,17 @@ import { submitSoloScore } from '../api/scores/scores.ts';
 import { GAME_TITLE } from '../app/branding.ts';
 import { SoundBoard, soundForEvent } from './audio/SoundBoard.ts';
 import Hazard from './components/Hazard.tsx';
+import { hazardColor } from './components/hazardColor.ts';
 import Hole from './components/Hole.tsx';
+import { playerAnimation } from './components/playerAnimation.ts';
 import Platform from './components/Platform.tsx';
 import Player from './components/Player.tsx';
 import RemotePlayer from './components/RemotePlayer.tsx';
 import Scoreboard from './components/Scoreboard.tsx';
 import { GameEngine } from './engine/GameEngine.ts';
 import { GameLoop } from './engine/GameLoop.ts';
+import { RULES } from './engine/rules.ts';
+import { levelWithHazards } from './engine/World.ts';
 import type { StepEvent } from './engine/types.ts';
 import GameHUD from './GameHUD.tsx';
 import GameWorld from './GameWorld.tsx';
@@ -34,15 +38,20 @@ interface GameProps {
   room?: RoomSession;
   /** Solo: continue the saved game with this link code. */
   saveId?: string;
+  /** Solo: start a new game on the level that has this many hazards (`/soloN`). */
+  startHazards?: number;
 }
 
-function createEngine(room: RoomSession | undefined): GameEngine {
+function createEngine(room: RoomSession | undefined, startHazards = 0): GameEngine {
   if (room) {
     const engine = new GameEngine({ shared: true, roomId: room.roomId });
     engine.addPlayer(room.userId, room.name);
     return engine;
   }
-  const engine = new GameEngine({ seed: Date.now() % 2 ** 31 });
+  const engine = new GameEngine({
+    seed: Date.now() % 2 ** 31,
+    startLevel: levelWithHazards(startHazards, RULES),
+  });
   engine.addPlayer(SOLO_PLAYER_ID, GAME_TITLE);
   return engine;
 }
@@ -66,8 +75,8 @@ function track(map: Map<string, HTMLElement>, id: string) {
  * only re-renders when the summary changes — score, lives, phase, holes / hazards / other
  * players being added — a few times per level, not 60 times a second.
  */
-export default function Game({ room, saveId }: GameProps) {
-  const [engine] = useState(() => createEngine(room));
+export default function Game({ room, saveId, startHazards }: GameProps) {
+  const [engine] = useState(() => createEngine(room, startHazards));
   const playerId = room?.userId ?? SOLO_PLAYER_ID;
   const [summary, setSummary] = useState(() => summarize(engine.getState(), playerId));
   const [paused, setPaused] = useState(false);
@@ -122,6 +131,14 @@ export default function Game({ room, saveId }: GameProps) {
       if (name) sounds.play(name);
     };
 
+    // Footsteps loop while the local player walks (same rule as the walk animation).
+    const updateRunning = () => {
+      const me = engine.getPlayer(playerId);
+      const walking =
+        engine.getState().phase === 'playing' && !!me && playerAnimation(me) === 'walk';
+      sounds.setLooping('running', walking);
+    };
+
     const loop = new GameLoop({
       scheduler: {
         request: (callback) => requestAnimationFrame(callback),
@@ -132,6 +149,7 @@ export default function Game({ room, saveId }: GameProps) {
         if (!connection) {
           previous = engine.getState();
           for (const event of engine.step(input)) playEvent(event);
+          updateRunning();
           return;
         }
         const worldTick = connection.worldTick();
@@ -141,6 +159,7 @@ export default function Game({ room, saveId }: GameProps) {
           connection.report(event);
           playEvent(event);
         }
+        updateRunning();
         const me = engine.getPlayer(playerId);
         if (me) connection.sendUpdate(me);
       },
@@ -163,6 +182,7 @@ export default function Game({ room, saveId }: GameProps) {
         if (connection || phase !== 'playing') return;
         loop.setPaused(!loop.isPaused());
         setPaused(loop.isPaused());
+        if (loop.isPaused()) sounds.stopLoops();
       } else if (action === 'confirm' && phase !== 'playing' && !loop.isPaused()) {
         engine.confirm();
         keyboard.clearQueuedJump(); // Space pressed "start", it shouldn't also jump
@@ -173,6 +193,7 @@ export default function Game({ room, saveId }: GameProps) {
     loop.start();
     return () => {
       loop.stop();
+      sounds.stopLoops();
       keyboard.detach();
       connection?.stop();
     };
@@ -244,7 +265,8 @@ export default function Game({ room, saveId }: GameProps) {
   return (
     <GameWorld>
       {/* Platforms are rebuilt each level, so keying by level re-renders them once. */}
-      {state.platforms.map((platform) => (
+      {/* The floor (line 0) is plain ground: it still holds players, but isn't drawn. */}
+      {state.platforms.slice(1).map((platform) => (
         <Platform key={`${summary.level}-${platform.id}`} platform={platform} />
       ))}
       {summary.holeIds.map((id) => (
@@ -255,12 +277,15 @@ export default function Game({ room, saveId }: GameProps) {
           height={rules.lineThickness}
         />
       ))}
-      {summary.hazards.map(({ id }) => (
+      {/* Each hazard on the level gets its own colour, in order: yellow, red, … */}
+      {summary.hazards.map(({ id, kind }, index) => (
         <Hazard
           key={id}
           ref={track(scene.hazards, id)}
           width={rules.hazardWidth}
           height={rules.hazardHeight}
+          kind={kind}
+          color={hazardColor(index)}
         />
       ))}
       {/* Only players on the same level share this world. */}

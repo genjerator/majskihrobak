@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { PHYSICS, TIMESTEP, WORLD } from './constants.ts';
 
 describe('engine constants', () => {
-  it('uses the 640×480 logical world from the spec', () => {
-    expect(WORLD).toEqual({ width: 640, height: 480 });
+  it('uses a 640×488 logical world: 8 lines above the floor, the top one at the screen edge', () => {
+    expect(WORLD).toEqual({ width: 640, height: 488 });
   });
 
   it('jumps upward against downward gravity', () => {

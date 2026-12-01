@@ -24,7 +24,8 @@ describe('parseSoloScore', () => {
   });
 
   it('the plausibility cap is the full game: every line and bonus of all 20 levels', () => {
-    // Σ level × (7 lines × 5 + 100) for level 1..20 = 135 × 210
-    expect(MAX_PLAUSIBLE_SCORE).toBe(135 * 210);
+    // Per line 5 × (hazards + 1) = 5 × min(level, 13); 8 lines; bonus 100 × level.
+    // Σ min(level, 13) for 1..20 = 91 + 7 × 13 = 182 → 8 × 5 × 182 + 100 × 210
+    expect(MAX_PLAUSIBLE_SCORE).toBe(8 * 5 * 182 + 100 * 210);
   });
 });
