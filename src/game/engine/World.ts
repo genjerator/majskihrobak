@@ -25,9 +25,12 @@ export function holeLines(rules: RulesConfig): LineRange {
   return { min: 1, max: rules.lineCount - 1 };
 }
 
-/** Lines hazards travel on: everything below the top line. */
+/**
+ * Lines hazards travel on: line 1 up to two below the top line. The floor (where players
+ * start) and the row just under the top line stay hazard-free.
+ */
 export function hazardLines(rules: RulesConfig): LineRange {
-  return { min: 0, max: rules.lineCount - 2 };
+  return { min: 1, max: rules.lineCount - 3 };
 }
 
 export function lineY(rules: RulesConfig, index: number): number {
@@ -136,6 +139,7 @@ export function placeHazards(
 /**
  * Creates a hole on a random line at world tick `tick`. `entering` places it just
  * off-screen so it slides in (never appears under a player); otherwise anywhere on screen.
+ * `direction` (1 = right, −1 = left) fixes which way it slides; random if left out.
  */
 export function createHole(
   random: Random,
@@ -144,44 +148,63 @@ export function createHole(
   worldWidth: number,
   entering: boolean,
   tick: number,
+  direction?: number,
 ): Hole {
   const range = holeLines(rules);
   const line = random.int(range.min, range.max);
-  const speed = random.sign() * rules.holeSpeed;
+  const speed = (direction ?? random.sign()) * rules.holeSpeed;
   const width = rules.holeWidth;
   const x = entering ? (speed > 0 ? -width : worldWidth) : random.range(0, worldWidth - width);
   return { id, x, width, isOpen: true, speed, origin: { line, x, tick } };
 }
 
 /**
- * Creates a hazard on a random line and position at world tick `tick`, keeping clear of
- * `avoid` on the floor so nothing starts on top of the players.
+ * Creates a hazard of look `kind` on a random hazard line and position at world tick
+ * `tick`. Hazards never use the floor, so nothing starts on top of the players.
  */
 export function createHazard(
   random: Random,
   id: string,
   rules: RulesConfig,
   worldWidth: number,
-  avoid: { x: number; radius: number },
   tick: number,
+  kind: number,
 ): Hazard {
   const range = hazardLines(rules);
   const line = random.int(range.min, range.max);
   const width = rules.hazardWidth;
-  let x = random.range(0, worldWidth - width);
-  if (line === 0 && Math.abs(x + width / 2 - avoid.x) < avoid.radius) {
-    x = (x + worldWidth / 2) % (worldWidth - width);
-  }
+  const x = random.range(0, worldWidth - width);
   return {
     id,
     line,
     x,
     width,
     height: rules.hazardHeight,
-    speed: random.sign() * random.range(rules.hazardSpeedMin, rules.hazardSpeedMax),
-    kind: random.int(0, rules.hazardKinds - 1),
+    // Hazards always walk right to left (and so wrap one line up, see moverAt).
+    speed: -random.range(rules.hazardSpeedMin, rules.hazardSpeedMax),
+    kind,
     origin: { line, x, tick },
   };
+}
+
+/** How many hazards level `level` has: one more per level, up to `maxHazards`. */
+export function hazardCount(level: number, rules: RulesConfig): number {
+  return Math.min(rules.hazardsOnFirstLevel + level - 1, rules.maxHazards);
+}
+
+/**
+ * The first level that has `hazards` hazards, clamped to the levels that exist (asking for
+ * more than `maxHazards` gives the first level with the most).
+ */
+export function levelWithHazards(hazards: number, rules: RulesConfig): number {
+  const wanted = Math.max(0, Math.min(Math.floor(hazards), rules.maxHazards));
+  const level = wanted - rules.hazardsOnFirstLevel + 1;
+  return Math.max(1, Math.min(level, rules.levels));
+}
+
+/** Points for climbing one line: `pointsPerJump` × (hazards on the level + 1). */
+export function jumpPoints(hazards: number, rules: RulesConfig): number {
+  return rules.pointsPerJump * (hazards + 1);
 }
 
 /**
@@ -197,13 +220,32 @@ export function buildLevelContents(
   nextId: number,
 ): { holes: Hole[]; hazards: Hazard[]; nextId: number } {
   let id = nextId;
-  const holes = Array.from({ length: rules.initialHoles }, () =>
-    createHole(random, `hole-${id++}`, rules, worldWidth, false, tick),
+  // The starting holes alternate direction (one left, one right, …); which way the first
+  // one goes is random.
+  const firstDirection = random.sign();
+  const holes = Array.from({ length: rules.initialHoles }, (_, i) =>
+    createHole(
+      random,
+      `hole-${id++}`,
+      rules,
+      worldWidth,
+      false,
+      tick,
+      i % 2 === 0 ? firstDirection : -firstDirection,
+    ),
   );
-  const avoid = { x: worldWidth / 2, radius: 100 };
-  const count = Math.min(rules.hazardsOnFirstLevel + level - 1, rules.maxHazards);
-  const hazards = Array.from({ length: count }, () =>
-    createHazard(random, `hazard-${id++}`, rules, worldWidth, avoid, tick),
+  // Hazards take the looks in turn, so any 3 in a row are all different; the level picks
+  // at random which look comes first.
+  const firstKind = random.int(0, rules.hazardKinds - 1);
+  const hazards = Array.from({ length: hazardCount(level, rules) }, (_, i) =>
+    createHazard(
+      random,
+      `hazard-${id++}`,
+      rules,
+      worldWidth,
+      tick,
+      (firstKind + i) % rules.hazardKinds,
+    ),
   );
   return { holes, hazards, nextId: id };
 }
