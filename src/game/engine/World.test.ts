@@ -101,11 +101,15 @@ describe('createHole / createHazard / buildLevelContents', () => {
     }
   });
 
-  it('a level has the starting holes and level − 1 hazards', () => {
+  it('adds one more hazard per level, starting from none on level 1', () => {
+    const level4 = RULES.hazardsOnFirstLevel + 3;
     const contents = buildLevelContents(4, RULES, new Random(1), 640, 0, 10);
     expect(contents.holes).toHaveLength(RULES.initialHoles);
-    expect(contents.hazards).toHaveLength(3);
-    expect(contents.nextId).toBe(10 + RULES.initialHoles + 3);
+    expect(contents.hazards).toHaveLength(level4);
+    expect(contents.nextId).toBe(10 + RULES.initialHoles + level4);
+    expect(buildLevelContents(1, RULES, new Random(1), 640, 0, 1).hazards).toHaveLength(
+      RULES.hazardsOnFirstLevel,
+    );
   });
 });
 

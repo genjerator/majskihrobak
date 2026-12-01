@@ -4,6 +4,7 @@ import { errorMessage } from '../api/rooms/methods.ts';
 import { loadGame, saveGame, savePath } from '../api/saves/saves.ts';
 import { submitSoloScore } from '../api/scores/scores.ts';
 import { GAME_TITLE } from '../app/branding.ts';
+import { SoundBoard, soundForEvent } from './audio/SoundBoard.ts';
 import Hazard from './components/Hazard.tsx';
 import Hole from './components/Hole.tsx';
 import Platform from './components/Platform.tsx';
@@ -12,6 +13,7 @@ import RemotePlayer from './components/RemotePlayer.tsx';
 import Scoreboard from './components/Scoreboard.tsx';
 import { GameEngine } from './engine/GameEngine.ts';
 import { GameLoop } from './engine/GameLoop.ts';
+import type { StepEvent } from './engine/types.ts';
 import GameHUD from './GameHUD.tsx';
 import GameWorld from './GameWorld.tsx';
 import { KeyboardController } from './input/KeyboardController.ts';
@@ -69,8 +71,13 @@ export default function Game({ room, saveId }: GameProps) {
   const playerId = room?.userId ?? SOLO_PLAYER_ID;
   const [summary, setSummary] = useState(() => summarize(engine.getState(), playerId));
   const [paused, setPaused] = useState(false);
+  const [sounds] = useState(() => new SoundBoard());
   const [roster, setRoster] = useState<RosterEntry[]>([]);
   const [completedBy, setCompletedBy] = useState<string | undefined>();
+  // Full-world white flash for a head bump (original: screen goes bright on the two middle
+  // frames of the bad-jump animation). Driven straight through the DOM, like the renderer,
+  // so it never re-renders React.
+  const flashRef = useRef<HTMLDivElement>(null);
   // Stable maps of DOM elements the renderer moves each frame (filled by callback refs).
   const [scene] = useState<SceneElements>(() => ({
     players: new Map(),
@@ -95,6 +102,26 @@ export default function Game({ room, saveId }: GameProps) {
     let summaryKey = '';
     connection?.start();
 
+    // Flash the whole playfield, re-triggering from the start if one is already running
+    // (restart needs a forced reflow between clearing and re-adding the variant class).
+    // Head bump → white double flash, hazard hit → single magenta flash (per the original).
+    const flashScreen = (variant: 'head' | 'hazard') => {
+      const el = flashRef.current;
+      if (!el) return;
+      el.className = 'screen-flash';
+      void el.offsetWidth;
+      el.classList.add(`screen-flash--${variant}`);
+    };
+
+    // Play a sound effect for things that happen to the local player.
+    const playEvent = (event: StepEvent) => {
+      if (event.playerId !== playerId) return;
+      if (event.type === 'headBump') flashScreen('head');
+      else if (event.type === 'hazardHit') flashScreen('hazard');
+      const name = soundForEvent(event);
+      if (name) sounds.play(name);
+    };
+
     const loop = new GameLoop({
       scheduler: {
         request: (callback) => requestAnimationFrame(callback),
@@ -104,13 +131,16 @@ export default function Game({ room, saveId }: GameProps) {
         const input = { [playerId]: keyboard.consumeInput() };
         if (!connection) {
           previous = engine.getState();
-          engine.step(input);
+          for (const event of engine.step(input)) playEvent(event);
           return;
         }
         const worldTick = connection.worldTick();
         if (worldTick === null) return; // waiting for the clock sync and the world
         previous = engine.getState();
-        for (const event of engine.step(input, worldTick)) connection.report(event);
+        for (const event of engine.step(input, worldTick)) {
+          connection.report(event);
+          playEvent(event);
+        }
         const me = engine.getPlayer(playerId);
         if (me) connection.sendUpdate(me);
       },
@@ -146,7 +176,21 @@ export default function Game({ room, saveId }: GameProps) {
       keyboard.detach();
       connection?.stop();
     };
-  }, [engine, scene, connection, playerId]);
+  }, [engine, scene, connection, playerId, sounds]);
+
+  // Load the sound clips, and resume the audio context on the first user gesture
+  // (browsers keep it suspended until then).
+  useEffect(() => {
+    void sounds.load();
+    const resume = () => sounds.resume();
+    window.addEventListener('keydown', resume);
+    window.addEventListener('pointerdown', resume);
+    return () => {
+      window.removeEventListener('keydown', resume);
+      window.removeEventListener('pointerdown', resume);
+      sounds.dispose();
+    };
+  }, [sounds]);
 
   // Solo: continue a saved game. It resumes at the "ready" screen; Space carries on.
   const [loading, setLoading] = useState<'loading' | 'done' | { error: string }>(
@@ -211,11 +255,10 @@ export default function Game({ room, saveId }: GameProps) {
           height={rules.lineThickness}
         />
       ))}
-      {summary.hazards.map(({ id, kind }) => (
+      {summary.hazards.map(({ id }) => (
         <Hazard
           key={id}
           ref={track(scene.hazards, id)}
-          kind={kind}
           width={rules.hazardWidth}
           height={rules.hazardHeight}
         />
@@ -232,6 +275,7 @@ export default function Game({ room, saveId }: GameProps) {
           />
         ))}
       {player && <Player ref={track(scene.players, player.id)} player={player} />}
+      <div className="screen-flash" ref={flashRef} aria-hidden="true" />
       {room && (
         <Scoreboard
           you={{

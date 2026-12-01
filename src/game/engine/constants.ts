@@ -26,7 +26,7 @@ export interface PhysicsConfig {
 export const PHYSICS: Readonly<PhysicsConfig> = Object.freeze({
   gravity: 1200,
   jumpVelocity: -400,
-  horizontalSpeed: 120,
+  horizontalSpeed: 70, // matches the hole/hazard slide speed (rules.holeSpeed)
   airControl: false,
   verticalJump: true,
   wrapX: true,

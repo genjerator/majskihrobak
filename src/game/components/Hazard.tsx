@@ -1,20 +1,23 @@
 import type { Ref } from 'react';
 
+/** Hazard sprite sheet: two walking frames side by side, served from public/images. */
+const HAZARD_IMAGE = '/images/hazard-monster-walk.png';
+
 interface HazardProps {
   ref: Ref<HTMLDivElement>;
-  kind: number;
   width: number;
   height: number;
 }
 
 /**
- * A hazard travelling along a line. Our own designs, one per `kind`; all drawn in CSS.
- * Positioned every frame by the renderer through the ref.
+ * A hazard travelling along a line: a pixel-art monster that alternates two walking frames,
+ * drawn a bit larger than its hitbox (`width` × `height`) and facing the way it walks. Positioned every frame by the
+ * renderer through the ref.
  */
-export default function Hazard({ ref, kind, width, height }: HazardProps) {
+export default function Hazard({ ref, width, height }: HazardProps) {
   return (
-    <div ref={ref} className={`hazard hazard--${kind}`} style={{ width, height }}>
-      <div className="hazard__body" />
+    <div ref={ref} className="hazard" style={{ width, height }}>
+      <div className="hazard__body" style={{ backgroundImage: `url(${HAZARD_IMAGE})` }} />
     </div>
   );
 }

@@ -85,7 +85,9 @@ describe('liveGames', () => {
       level: 2,
       startsAtTick: tick + LEVEL_PAUSE_TICKS,
     });
-    expect(liveGames.worldFor(game, 'a')!.world.hazards).toHaveLength(1);
+    expect(liveGames.worldFor(game, 'a')!.world.hazards).toHaveLength(
+      RULES.hazardsOnFirstLevel + 1,
+    );
     expect(liveGames.worldFor(game, 'b')!.world.level).toBe(1);
   });
 

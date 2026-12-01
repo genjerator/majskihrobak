@@ -95,9 +95,9 @@ describe('stepPlayer (free movement)', () => {
 
   it('walks over a hole it is only partly above', () => {
     const upper = makePlatform('upper', 272, [{ x: 300, width: 20 }]); // narrower than the player
-    const end = last(run(playerOn(upper, 200), [upper], 90, () => RIGHT));
+    const end = last(run(playerOn(upper, 200), [upper], 150, () => RIGHT));
     expect(end).toMatchObject({ y: upper.y - 32, isGrounded: true });
-    expect(end.x).toBeGreaterThan(320);
+    expect(end.x).toBeGreaterThan(320); // walked clear past the hole's right edge
   });
 
   it('bumps its head on solid platform above', () => {

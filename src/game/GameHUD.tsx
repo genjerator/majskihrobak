@@ -92,9 +92,7 @@ export default function GameHUD({ summary, paused, totalLevels, shared, onSave }
       {!shared && phase === 'levelComplete' && (
         <div className="overlay overlay--light">
           <p className="overlay__title">Level {level} complete</p>
-          <p>
-            Next: level {level + 1} — {level} {level === 1 ? 'hazard' : 'hazards'}
-          </p>
+          <p>Next: level {level + 1} — one more monster</p>
         </div>
       )}
 

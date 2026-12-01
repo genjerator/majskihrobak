@@ -79,14 +79,14 @@ function run(
 const me = (engine: GameEngine): Player => engine.getPlayer('me')!;
 
 describe('GameEngine setup', () => {
-  it('starts on the ready screen with 8 lines, 2 holes and no hazards', () => {
+  it('starts on the ready screen with 8 lines, 2 holes and one hazard', () => {
     const engine = new GameEngine({ seed: 1 });
     const state = engine.getState();
     expect(state).toMatchObject({ phase: 'ready', status: 'waiting', currentLevel: 1, tick: 0 });
     expect(state.platforms).toHaveLength(8);
     expect(countHoles(state.platforms)).toBe(2);
     expect(state.platforms[0]!.holes).toHaveLength(0); // the floor never has holes
-    expect(state.hazards).toHaveLength(0);
+    expect(state.hazards).toHaveLength(RULES.hazardsOnFirstLevel);
   });
 
   it('places new players on the floor with full lives', () => {
@@ -269,7 +269,7 @@ describe('levels', () => {
     run(engine, Math.ceil(RULES.levelCompleteDelay / TIMESTEP) + 1);
     const state = engine.getState();
     expect(state).toMatchObject({ phase: 'playing', currentLevel: 2 });
-    expect(state.hazards).toHaveLength(1);
+    expect(state.hazards).toHaveLength(RULES.hazardsOnFirstLevel + 1);
     expect(countHoles(state.platforms)).toBe(RULES.initialHoles);
     expect(me(engine)).toMatchObject({ line: 0, lives: RULES.startLives });
     expect(me(engine).score).toBeGreaterThan(0);

@@ -286,6 +286,7 @@ export class GameEngine {
 
       if (result.hitCeiling) {
         player.stunTime = Math.max(player.stunTime, rules.stunHeadBump);
+        events.push({ type: 'headBump', playerId: player.id });
       }
 
       if (result.landedOn) {

@@ -20,7 +20,7 @@
   pointer-events: none;
 }
 
-/* ---- Hazards: our own designs, one per kind ---- */
+/* ---- Hazards: walking pixel-art monster (public/images/hazard-monster-walk.png) ---- */
 
 .hazard {
   position: absolute;
@@ -30,76 +30,45 @@
   will-change: transform;
 }
 
+/*
+ * Drawn a little larger than the hitbox, standing on the line. The image is a sheet of two
+ * frames side by side; switching between them makes it walk.
+ */
 .hazard__body {
   position: absolute;
-  inset: 0;
+  bottom: 0;
+  left: 50%;
+  width: 29px;
+  height: 24px;
+  translate: -50% 0;
+  background-repeat: no-repeat;
+  background-size: 200% 100%;
+  background-position: 0 0;
+  image-rendering: pixelated;
+  animation:
+    hazard-walk 0.36s steps(2, jump-none) infinite,
+    hazard-stomp 0.36s steps(2, jump-none) infinite;
 }
 
+/* The sprite faces right; flip it when walking left. */
 .hazard[data-direction='left'] .hazard__body {
   scale: -1 1;
 }
 
-/* 0 — spark: a spinning four-pointed star */
-.hazard--0 .hazard__body {
-  inset: 1px 3px;
-  background: #ffe066;
-  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
-  filter: drop-shadow(0 0 3px #ffb703);
-  animation: hazard-spin 0.6s linear infinite;
-}
-
-/* 1 — wheel: a rolling ring with spokes */
-.hazard--1 .hazard__body {
-  inset: 0 2px;
-  border: 3px solid #e85d75;
-  border-radius: 50%;
-  background:
-    linear-gradient(0deg, transparent 45%, #e85d75 45% 55%, transparent 55%),
-    linear-gradient(90deg, transparent 45%, #e85d75 45% 55%, transparent 55%);
-  animation: hazard-spin 0.8s linear infinite;
-}
-
-/* 2 — blob: a wobbling jelly */
-.hazard--2 .hazard__body {
-  top: 3px;
-  border-radius: 50% 50% 35% 35% / 65% 65% 35% 35%;
-  background: radial-gradient(circle at 35% 35%, #b8f2e6 0 15%, #6c63ff 16% 100%);
-  transform-origin: bottom center;
-  animation: hazard-wobble 0.5s ease-in-out infinite alternate;
-}
-
-/* 3 — box: a tumbling crate */
-.hazard--3 .hazard__body {
-  inset: 2px 4px;
-  border: 2px solid #ffa94d;
-  border-radius: 3px;
-  background: repeating-linear-gradient(45deg, #b35c00 0 3px, #d9480f 3px 6px);
-  animation: hazard-tumble 1s steps(4) infinite;
-}
-
-@keyframes hazard-spin {
+@keyframes hazard-walk {
   to {
-    transform: rotate(360deg);
+    background-position: 100% 0;
   }
 }
 
-@keyframes hazard-wobble {
-  from {
-    transform: scale(1.15, 0.85);
-  }
+@keyframes hazard-stomp {
   to {
-    transform: scale(0.9, 1.1);
-  }
-}
-
-@keyframes hazard-tumble {
-  to {
-    transform: rotate(360deg);
+    transform: translateY(-1px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hazard__body {
-    animation: none !important;
+    animation: none;
   }
 }

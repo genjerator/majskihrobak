@@ -143,7 +143,8 @@ export type StepEvent =
   | { type: 'reachedTop'; playerId: string }
   | { type: 'fell'; playerId: string; line: number }
   | { type: 'lostLife'; playerId: string; lives: number }
-  | { type: 'hazardHit'; playerId: string };
+  | { type: 'hazardHit'; playerId: string }
+  | { type: 'headBump'; playerId: string };
 
 /** One player's controls for a single simulation step. */
 export interface PlayerInput {

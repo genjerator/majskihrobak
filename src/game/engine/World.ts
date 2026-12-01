@@ -201,7 +201,8 @@ export function buildLevelContents(
     createHole(random, `hole-${id++}`, rules, worldWidth, false, tick),
   );
   const avoid = { x: worldWidth / 2, radius: 100 };
-  const hazards = Array.from({ length: Math.min(level - 1, rules.maxHazards) }, () =>
+  const count = Math.min(rules.hazardsOnFirstLevel + level - 1, rules.maxHazards);
+  const hazards = Array.from({ length: count }, () =>
     createHazard(random, `hazard-${id++}`, rules, worldWidth, avoid, tick),
   );
   return { holes, hazards, nextId: id };

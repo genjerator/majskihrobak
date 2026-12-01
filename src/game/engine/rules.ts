@@ -26,6 +26,8 @@ export interface RulesConfig {
   hazardHeight: number;
   hazardSpeedMin: number;
   hazardSpeedMax: number;
+  /** Hazards on level 1; every later level adds one more. */
+  hazardsOnFirstLevel: number;
   maxHazards: number;
   /** Number of different hazard looks the renderer has. */
   hazardKinds: number;
@@ -46,6 +48,13 @@ export interface RulesConfig {
   levelCompleteDelay: number;
 }
 
+/**
+ * How long a fall / head-bump / hazard stun lasts, s. Matched to the effect's audio: the
+ * ~0.3536 s clip repeats 7× in SoundBoard, so Jack is frozen for the whole sound (~2.48 s)
+ * and can't move until it finishes.
+ */
+const SOUND_STUN = 7 * 0.3536;
+
 export const RULES: Readonly<RulesConfig> = Object.freeze({
   lineCount: 8,
   floorY: 440,
@@ -60,14 +69,15 @@ export const RULES: Readonly<RulesConfig> = Object.freeze({
 
   hazardWidth: 22,
   hazardHeight: 18,
-  hazardSpeedMin: 45,
-  hazardSpeedMax: 85,
+  hazardSpeedMin: 70, // all movers share one speed: player walk, hole slide, hazard
+  hazardSpeedMax: 70,
+  hazardsOnFirstLevel: 0,
   maxHazards: 12,
   hazardKinds: 4,
 
-  stunHeadBump: 0.8,
-  stunFall: 0.8,
-  stunHazard: 1.0,
+  stunHeadBump: SOUND_STUN,
+  stunFall: SOUND_STUN,
+  stunHazard: SOUND_STUN,
   safeAfterHazard: 0.6,
 
   startLives: 6,

@@ -159,6 +159,79 @@ kbd {
   line-height: 1;
 }
 
+/* Full-playfield impact flashes, mirroring the original. Inert until an event re-adds a
+   variant class; steps() keeps the flashes crisp rather than fading.
+   Head bump → hard white double-pulse (bad-jump's two bright frames).
+   Hazard hit → single magenta flash (SGHitHzd). */
+.screen-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.screen-flash--head {
+  background: #fff;
+  animation: flash-head 600ms steps(1, end);
+}
+
+.screen-flash--hazard {
+  background: #d800d8;
+  animation: flash-hazard 500ms steps(1, end);
+}
+
+/* Two white blinks of 150ms each (on/off/on/off) over 600ms. */
+@keyframes flash-head {
+  0% {
+    opacity: 0.85;
+  }
+  25% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.85;
+  }
+  75%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* One magenta blink held 400ms, then off for 100ms. */
+@keyframes flash-hazard {
+  0% {
+    opacity: 0.7;
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-flash--head,
+  .screen-flash--hazard {
+    animation-duration: 500ms;
+  }
+  @keyframes flash-head {
+    0% {
+      opacity: 0.5;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes flash-hazard {
+    0% {
+      opacity: 0.45;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}
+
 /* Small notice at the top of the world (e.g. "you're out"). */
 .banner {
   position: absolute;
